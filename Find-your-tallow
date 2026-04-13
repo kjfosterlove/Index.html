@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find Your Tallow</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px;
+      line-height: 1.45;
+      color: #222;
+    }
+
+    h1, h2, h3 {
+      margin-bottom: 0.4rem;
+    }
+
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      background: #fff;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 0;
+      cursor: pointer;
+      margin: 8px 8px 0 0;
+      text-decoration: none;
+      font-size: 16px;
+    }
+
+    .btn-primary {
+      background: #111;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #eee;
+      color: #111;
+    }
+
+    .option-list label {
+      display: block;
+      margin: 10px 0;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 8px;
+      background: #f2f2f2;
+      border-radius: 999px;
+      margin-right: 6px;
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+
+    .result {
+      border-top: 1px solid #eee;
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+
+    .small {
+      color: #555;
+      font-size: 0.95rem;
+    }
+
+    .season-note {
+      font-size: 0.95rem;
+      color: #666;
+      margin-top: -4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Find your perfect tallow</h1>
+  <p class="small">Choose what your skin needs, and I’ll recommend the best fit for this season.</p>
+  <p id="season-note" class="season-note"></p>
+
+  <div id="step1" class="card">
+    <h2>Who are you shopping for?</h2>
+    <div class="option-list">
+      <label><input type="radio" name="shopFor" value="me"> Just me</label>
+      <label><input type="radio" name="shopFor" value="other"> Someone else</label>
+      <label><input type="radio" name="shopFor" value="both"> Both</label>
+    </div>
+    <button class="btn btn-primary" onclick="goToNeeds()">Next</button>
+  </div>
+
+  <div id="step2a" class="card hidden">
+    <h2>What does your skin need most right now?</h2>
+    <div class="option-list" id="needs-me"></div>
+    <button class="btn btn-secondary" onclick="backToStep1()">Back</button>
+    <button class="btn btn-primary" onclick="goFromNeedsMe()">Next</button>
+  </div>
+
+  <div id="step2b" class="card hidden">
+    <h2>What would their skin need most?</h2>
+    <div class="option-list" id="needs-other"></div>
+    <button class="btn btn-secondary" onclick="backToNeedsMeOrStart()">Back</button>
+    <button class="btn btn-primary" onclick="showResults()">See results</button>
+  </div>
+
+  <div id="results" class="card hidden">
+    <h2>Your recommended routine</h2>
+    <div id="results-content"></div>
+    <div id="bundle-offer" class="result"></div>
+    <div class="result">
+      <a id="save-contact" class="btn btn-secondary" href="/eloah-collective.vcf">Save Eloah for later</a>
+    </div>
+  </div>
+
+  <script>
+    function getSeasonMode() {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      return (month >= 4 && month <= 9) ? "spring_summer" : "fall_winter";
+    }
+
+    const SEASON_MODE = getSeasonMode();
+
+    document.getElementById("season-note").textContent =
+      SEASON_MODE === "spring_summer"
+        ? "Showing spring/summer recommendations."
+        : "Showing fall/winter recommendations.";
+
+    const ALL_PRODUCTS = {
+      // Year-round heroes
+      repair: {
+        key: "repair",
+        word: "Repair",
+        blend: "Honey + Frankincense + Cinnamon Leaf + Nutmeg",
+        shop: "https://www.eloahcollective.com/product/repair-honey-frankincense-cinnamon-leaf-nutmeg/QIT7JQRCOZTALEUHIY276GS4?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "repair_large", small: "repair_small" }
+      },
+      restore: {
+        key: "restore",
+        word: "Restore",
+        blend: "Calendula + Jasmine + Lavender",
+        shop: "https://www.eloahcollective.com/product/restore-calendula-jasmine-lavender/2K6LOVZZT4RT6HYMLARUSFFC?cs=true&cst=custom",
+        sizes: { large: "restore_large", small: "restore_small" }
+      },
+      ground: {
+        key: "ground",
+        word: "Ground",
+        blend: "Sweet Orange + Patchouli + Vanilla",
+        shop: "https://www.eloahcollective.com/product/ground-sweet-orange-patchouli-vanilla/XAQAMETQRY2ATB3YB7BRKXHF?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "ground_large", small: "ground_small" }
+      },
+
+      // Spring / Summer
+      tone: {
+        key: "tone",
+        word: "Tone",
+        blend: "Jasmine + Lemongrass",
+        shop: "https://www.eloahcollective.com/product/tone-jasmine-lemongrass/PFRUHPRHNYGV6CJYHR7ISXAL?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "tone_large", small: "tone_small" }
+      },
+      refine: {
+        key: "refine",
+        word: "Refine",
+        blend: "Saffron + Vanilla + Rose",
+        shop: "https://www.eloahcollective.com/product/refine-saffron-vanilla-rose/DFQ57IQ7TPKJMUFILMKCTVEB?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "refine_large", small: "refine_small" }
+      },
+      strengthen: {
+        key: "strengthen",
+        word: "Strengthen",
+        blend: "Sweet Orange + Cedarwood",
+        shop: "https://www.eloahcollective.com/product/strengthen-sweet-orange-cedarwood/DRR7YSABTQE2QU4B2LODJZHL?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "strengthen_large", small: "strengthen_small" }
+      },
+
+      // Fall / Winter
+      fortify: {
+        key: "fortify",
+        word: "Fortify",
+        blend: "Clove Bud + Sweet Orange + Vanilla Bean",
+        shop: "https://www.eloahcollective.com/product/fortify-clove-bud-sweet-orange-vanilla-bean/BB7V3TX336OO4PHCAXWYPZFM?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "fortify_large", small: "fortify_small" }
+      },
+      energize: {
+        key: "energize",
+        word: "Energize",
+        blend: "Peppermint + Vanilla Bean",
+        shop: "https://www.eloahcollective.com/product/energize-peppermint-vanilla-bean/UCGLWFVFWUIJVPANOVYFSHPU?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "energize_large", small: "energize_small" }
+      },
+      thrive: {
+        key: "thrive",
+        word: "Thrive",
+        blend: "Frankincense + Rose + Cedarwood",
+        shop: "https://www.eloahcollective.com/product/thrive-frankincense-rose-cedarwood/YHSPFFHPS3TE4UFNFKWVKZNW?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "thrive_large", small: "thrive_small" }
+      },
+
+      // Reserve only, not used in quiz logic
+      calm: {
+        key: "calm",
+        word: "Calm",
+        blend: "Frankincense + Lavender + Cedarwood",
+        shop: "https://www.eloahcollective.com/product/calm-frankincense-lavender-cedarwood/QIXH4HKDMNZ7G2LTVZHP4ILN?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "calm_large", small: "calm_small" }
+      },
+      clarify: {
+        key: "clarify",
+        word: "Clarify",
+        blend: "Frankincense + Lavender + Lemon + Lemongrass + Rose",
+        shop: "https://www.eloahcollective.com/product/clarify-frankincense-lavender-lemon-lemongrass-rose/75R2XJ5PHMC7IPEWRDPAI3Z3?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "clarify_large", small: "clarify_small" }
+      },
+      rest: {
+        key: "rest",
+        word: "Rest",
+        blend: "Calendula + Lavender",
+        shop: "https://www.eloahcollective.com/product/rest-calendula-lavender/ZYGBJPZFTNV7TK4W2PNXBH56?cp=true&sa=true&sbp=false&q=false",
+        sizes: { large: "rest_large", small: "rest_small" }
+      }
+    };
+
+    const ACTIVE_PRODUCT_KEYS =
+      SEASON_MODE === "spring_summer"
+        ? ["repair", "restore", "ground", "tone", "refine", "strengthen"]
+        : ["repair", "restore", "ground", "fortify", "energize", "thrive"];
+
+    const PRODUCTS = Object.fromEntries(
+      ACTIVE_PRODUCT_KEYS.map(key => [key, ALL_PRODUCTS[key]])
+    );
+
+    const NEEDS_BY_SEASON = {
+      spring_summer: [
+        { key: "dry", label: "Dry / tight" },
+        { key: "cracked", label: "Cracked / damaged" },
+        { key: "sensitive", label: "Sensitive / reactive" },
+        { key: "dull", label: "Dull / uneven" },
+        { key: "firming", label: "Want firmer / brighter skin" },
+        { key: "light", label: "Want something light / fresh" }
+      ],
+      fall_winter: [
+        { key: "dry", label: "Dry / tight" },
+        { key: "cracked", label: "Cracked / damaged" },
+        { key: "sensitive", label: "Sensitive / reactive" },
+        { key: "protect", label: "Want something warm / protective" },
+        { key: "cooling", label: "Want something cooling / invigorating" },
+        { key: "revive", label: "Want skin to feel refreshed / renewed" }
+      ]
+    };
+
+    const NEEDS = NEEDS_BY_SEASON[SEASON_MODE];
+    const NEED_LABELS = Object.fromEntries(NEEDS.map(n => [n.key, n.label]));
+
+    const WEIGHTS_BY_SEASON = {
+      spring_summer: {
+        dry:       { repair: 2, ground: 1, restore: 1 },
+        cracked:   { repair: 3 },
+        sensitive: { restore: 3, repair: 1 },
+        dull:      { refine: 2, strengthen: 1 },
+        firming:   { strengthen: 3, refine: 1 },
+        light:     { tone: 3, restore: 1 }
+      },
+      fall_winter: {
+        dry:       { repair: 2, ground: 1, restore: 1, thrive: 1 },
+        cracked:   { repair: 3, fortify: 1 },
+        sensitive: { restore: 3, ground: 1 },
+        protect:   { fortify: 3, repair: 1, ground: 1 },
+        cooling:   { energize: 3 },
+        revive:    { thrive: 3, energize: 1 }
+      }
+    };
+
+    const WEIGHTS = WEIGHTS_BY_SEASON[SEASON_MODE];
+
+    let inventory = {
+      repair_large: 12, repair_small: 8,
+      restore_large: 6, restore_small: 6,
+      ground_large: 9, ground_small: 12,
+
+      tone_large: 7, tone_small: 5,
+      refine_large: 10, refine_small: 12,
+      strengthen_large: 5, strengthen_small: 6,
+
+      fortify_large: 8, fortify_small: 6,
+      energize_large: 8, energize_small: 6,
+      thrive_large: 8, thrive_small: 6,
+
+      calm_large: 2, calm_small: 2,
+      clarify_large: 2, clarify_small: 2,
+      rest_large: 2, rest_small: 2
+    };
+
+    let shopFor = null;
+
+    function renderNeedOptions(containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = NEEDS.map(n => `
+        <label>
+          <input type="checkbox" value="${n.key}">
+          ${n.label}
+        </label>
+      `).join("");
+    }
+
+    renderNeedOptions("needs-me");
+    renderNeedOptions("needs-other");
+
+    async function fetchInventory() {
+      return inventory;
+    }
+
+    function getSelectedRadio(name) {
+      const checked = document.querySelector(`input[name="${name}"]:checked`);
+      return checked ? checked.value : null;
+    }
+
+    function getCheckedValues(containerId) {
+      return Array.from(document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`))
+        .map(el => el.value);
+    }
+
+    function goToNeeds() {
+      shopFor = getSelectedRadio("shopFor");
+      if (!shopFor) {
+        alert("Please choose who you're shopping for.");
+        return;
+      }
+      document.getElementById("step1").classList.add("hidden");
+      document.getElementById("step2a").classList.remove("hidden");
+    }
+
+    function backToStep1() {
+      document.getElementById("step2a").classList.add("hidden");
+      document.getElementById("step1").classList.remove("hidden");
+    }
+
+    function backToNeedsMeOrStart() {
+      document.getElementById("step2b").classList.add("hidden");
+      if (shopFor === "both") {
+        document.getElementById("step2a").classList.remove("hidden");
+      } else {
+        document.getElementById("step1").classList.remove("hidden");
+      }
+    }
+
+    function goFromNeedsMe() {
+      if (shopFor === "both") {
+        document.getElementById("step2a").classList.add("hidden");
+        document.getElementById("step2b").classList.remove("hidden");
+      } else {
+        showResults();
+      }
+    }
+
+    function scoreNeeds(selectedNeeds) {
+      const scores = {};
+      for (const need of selectedNeeds) {
+        const weightMap = WEIGHTS[need] || {};
+        for (const [productKey, points] of Object.entries(weightMap)) {
+          if (!PRODUCTS[productKey]) continue;
+          scores[productKey] = (scores[productKey] || 0) + points;
+        }
+      }
+      return scores;
+    }
+
+    function productHasStock(productKey) {
+      const p = PRODUCTS[productKey];
+      return (inventory[p.sizes.large] || 0) > 0 || (inventory[p.sizes.small] || 0) > 0;
+    }
+
+    function bestSize(productKey) {
+      const p = PRODUCTS[productKey];
+      const largeQty = inventory[p.sizes.large] || 0;
+      const smallQty = inventory[p.sizes.small] || 0;
+      if (largeQty > 0) return { label: "2 oz", qty: largeQty };
+      if (smallQty > 0) return { label: "1 oz", qty: smallQty };
+      return null;
+    }
+
+    function rankedInStockProducts(scores) {
+      return Object.keys(PRODUCTS)
+        .map(key => ({ key, score: scores[key] || 0 }))
+        .filter(x => x.score > 0 && productHasStock(x.key))
+        .sort((a, b) => b.score - a.score);
+    }
+
+    function formatNeedPhrase(needs) {
+      const labels = needs.map(n => NEED_LABELS[n].toLowerCase());
+      if (labels.length === 0) return "";
+      if (labels.length === 1) return labels[0];
+      if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+      return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
+    }
+
+    function getWhyLine(selectedNeeds) {
+      const phrase = formatNeedPhrase(selectedNeeds);
+      if (!phrase) return "Based on what you selected";
+      return `Based on your ${phrase}`;
+    }
+
+    function getPersonalizedReason(productKey, selectedNeeds) {
+      const has = (need) => selectedNeeds.includes(need);
+
+      switch (productKey) {
+        case "repair":
+          if (has("cracked") && has("dry")) return "Best for skin that feels very dry, rough, or overworked. This is my deepest moisture blend and the one I’d reach for when skin needs extra help.";
+          if (has("cracked")) return "A great fit for skin that feels stressed, rough, or damaged. This one is all about deep nourishment and repair.";
+          if (has("dry")) return "A strong match for dry, thirsty skin that needs deeper moisture. This is one of my richest, most supportive blends.";
+          if (has("sensitive")) return "A good option if skin feels both sensitive and depleted. It gives more support when gentle alone doesn’t feel like enough.";
+          return "This one is best when skin needs deeper moisture and extra support.";
+
+        case "restore":
+          if (has("sensitive") && has("dry")) return "A beautiful match for skin that is both sensitive and needing moisture. Gentle, calming, and easy to use every day.";
+          if (has("sensitive")) return "Best for sensitive or reactive skin. This is my gentlest blend and a really easy starting point for most people.";
+          return "A gentle, balanced choice for everyday moisture and calm support.";
+
+        case "ground":
+          if (has("dry")) return "A great everyday option for skin that needs moisture but not your heaviest blend. It helps keep skin soft, balanced, and comfortable.";
+          return "A warm, balanced everyday moisture blend that works well when you want skin support without going too intense.";
+
+        case "tone":
+          return "A great fit if you want something lighter and fresher, especially in warmer weather. It still gives moisture without feeling too rich.";
+
+        case "refine":
+          if (has("dull") && has("firming")) return "A strong fit if you want skin to look brighter, smoother, and more refreshed. This one leans more glow-focused and luxurious.";
+          if (has("dull")) return "Best if your skin feels dull or just needs a little glow. This one is all about a smoother, more radiant look.";
+          return "A more glow-focused blend for skin that wants a polished, radiant feel.";
+
+        case "strengthen":
+          if (has("firming") && has("dull")) return "A really good match if you want both firming and brightening. This one helps skin look more awake, supported, and refreshed.";
+          if (has("firming")) return "Best for skin that wants a little more firmness and support. Think refreshed, brighter, and more awake-looking.";
+          return "A great option when your focus is brighter, firmer-looking skin.";
+
+        case "fortify":
+          if (has("protect")) return "A strong fit when you want something warm, supportive, and deeply comforting. This one feels rich and protective, especially in colder months.";
+          return "A warm, deeper blend for skin that wants extra comfort and support.";
+
+        case "energize":
+          if (has("cooling")) return "A great fit if you want something cooling, fresh, and invigorating. This one feels especially good when you want that awake, refreshed feel.";
+          return "A fresh, energizing option when you want skin to feel more awake and revived.";
+
+        case "thrive":
+          if (has("revive")) return "A beautiful option when you want skin to feel renewed, refreshed, and a little more elevated. This one leans rich and restorative.";
+          return "A deeper, more restorative option for skin that wants to feel refreshed and renewed.";
+
+        default:
+          return "A strong match based on the needs you selected.";
+      }
+    }
+
+    function renderRecommendationGroup(title, ranked, selectedNeeds) {
+      if (!ranked.length) {
+        return `
+          <div class="result">
+            <h3>${title}</h3>
+            <p>I’m currently out of stock on the closest match for those needs, but you can still shop what’s available below.</p>
+          </div>
+        `;
+      }
+
+      const top3 = ranked.slice(0, 3);
+      const html = top3.map((item, index) => {
+        const p = PRODUCTS[item.key];
+        const size = bestSize(item.key);
+        const whyLine = getWhyLine(selectedNeeds);
+        const personalizedReason = getPersonalizedReason(item.key, selectedNeeds);
+
+        const badge =
+          index === 0 ? `<span class="tag">Best match</span>` :
+          index === 1 ? `<span class="tag">Also a great fit</span>` :
+          `<span class="tag">Good option</span>`;
+
+        return `
+          <div class="result">
+            <h3>${p.word}</h3>
+            <div class="small">${p.blend}</div>
+            <p><strong>${whyLine}</strong>, this is a really good fit.</p>
+            <p>${personalizedReason}</p>
+            <div>
+              ${badge}
+              ${size ? `<span class="tag">In stock: ${size.qty} (${size.label})</span>` : `<span class="tag">Out of stock</span>`}
+            </div>
+            <p>
+              <a class="btn btn-primary" href="${p.shop}" target="_blank" rel="noopener">View ${p.word}</a>
+            </p>
+          </div>
+        `;
+      }).join("");
+
+      return `<div class="result"><h3>${title}</h3>${html}</div>`;
+    }
+
+    async function showResults() {
+      await fetchInventory();
+
+      const needsMe = getCheckedValues("needs-me");
+      const needsOther = getCheckedValues("needs-other");
+
+      if ((shopFor === "me" || shopFor === "both") && needsMe.length === 0) {
+        alert("Please choose at least one need for yourself.");
+        return;
+      }
+
+      if ((shopFor === "other" || shopFor === "both") && needsOther.length === 0 && shopFor !== "me") {
+        alert("Please choose at least one need for the other person.");
+        return;
+      }
+
+      const scoresMe = scoreNeeds(needsMe);
+      const scoresOther = scoreNeeds(needsOther);
+
+      const rankedMe = rankedInStockProducts(scoresMe);
+      const rankedOther = rankedInStockProducts(scoresOther);
+
+      let content = "";
+      let bundleCount = 0;
+
+      if (shopFor === "me") {
+        content += renderRecommendationGroup("Best matches for you", rankedMe, needsMe);
+        bundleCount += Math.min(3, rankedMe.length);
+      } else if (shopFor === "other") {
+        content += renderRecommendationGroup("Best matches for them", rankedOther, needsOther);
+        bundleCount += Math.min(3, rankedOther.length);
+      } else {
+        content += renderRecommendationGroup("For you", rankedMe, needsMe);
+        content += renderRecommendationGroup("For them", rankedOther, needsOther);
+        bundleCount += Math.min(3, rankedMe.length) + Math.min(3, rankedOther.length);
+      }
+
+      document.getElementById("results-content").innerHTML = content;
+
+      const offer = document.getElementById("bundle-offer");
+      if (bundleCount >= 3) {
+        offer.innerHTML = `
+          <h3>Build your routine and save</h3>
+          <p>If more than one of these sounds good, that’s normal. A lot of people like one for themselves and one or two more for gifting, seasonal changes, or different uses.</p>
+          <p><strong>Buy 3 jars and save $10.</strong></p>
+          <p class="small">Only products currently in stock are shown above.</p>
+          <a class="btn btn-secondary" href="https://www.eloahcollective.com" target="_blank" rel="noopener">Open Eloah shop</a>
+        `;
+      } else {
+        offer.innerHTML = `
+          <h3>Shop what’s available now</h3>
+          <p class="small">These recommendations are filtered to products that are currently in stock.</p>
+          <a class="btn btn-secondary" href="https://www.eloahcollective.com" target="_blank" rel="noopener">Open Eloah shop</a>
+        `;
+      }
+
+      document.getElementById("step2a").classList.add("hidden");
+      document.getElementById("step2b").classList.add("hidden");
+      document.getElementById("results").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
